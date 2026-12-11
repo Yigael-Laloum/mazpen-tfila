@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>מצפן תפילה</title>
+<meta name="theme-color" content="#14202b">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="מצפן תפילה">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="icon" href="icon-192.png">
+<style>
+:root{--bg:#14202b;--card:#1d2c3a;--ink:#f3ede1;--dim:#a9b4bf;--gold:#d9b25f;--ok:#6fcf97;--warn:#f2994a}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Arial,sans-serif}
+body{padding:calc(env(safe-area-inset-top) + 12px) 16px calc(env(safe-area-inset-bottom) + 16px);display:flex;flex-direction:column;align-items:center;gap:14px;-webkit-user-select:none;user-select:none}
+h1{margin:4px 0 0;font-size:22px;font-weight:700;color:var(--gold)}
+#status{min-height:24px;text-align:center;color:var(--dim);font-size:15px}
+#status.ok{color:var(--ok);font-weight:700;font-size:18px}
+#status.warn{color:var(--warn)}
+.dial-wrap{position:relative;width:min(86vw,380px);aspect-ratio:1}
+.dial-wrap svg{position:absolute;inset:0;width:100%;height:100%}
+#dial{transform-box:view-box;transform-origin:center;transition:transform .12s linear}
+#marker{position:absolute;top:-6px;left:50%;transform:translateX(-50%);width:0;height:0;border-left:11px solid transparent;border-right:11px solid transparent;border-top:18px solid var(--ink)}
+.aligned #marker{border-top-color:var(--ok)}
+.aligned .ring{stroke:var(--ok)}
+.read{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;width:min(100%,420px)}
+.read div{background:var(--card);border-radius:12px;padding:8px 6px;text-align:center}
+.read b{display:block;font-size:20px;font-variant-numeric:tabular-nums;direction:ltr}
+.read span{font-size:13px;color:var(--dim)}
+button{font:inherit;font-size:17px;border:0;border-radius:12px;padding:12px 20px;min-height:48px;background:var(--gold);color:#1a1408;font-weight:700;cursor:pointer}
+button.sec{background:var(--card);color:var(--ink);font-weight:500;font-size:15px}
+details{width:min(100%,420px);background:var(--card);border-radius:12px;padding:10px 14px;font-size:15px}
+summary{cursor:pointer;font-weight:600}
+label{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:10px 0}
+input[type=number]{width:120px;font:inherit;font-size:16px;padding:8px;border-radius:8px;border:1px solid #3a4d60;background:#0f1922;color:var(--ink);direction:ltr}
+input[type=checkbox]{width:22px;height:22px}
+.note{color:var(--dim);font-size:13.5px;margin:6px 0}
+.row{display:flex;gap:8px;flex-wrap:wrap}
+#start[hidden]{display:none}
+</style>
+</head>
+<body>
+<h1>מצפן תפילה לירושלים</h1>
+<div id="status">לחצו "הפעלה" כדי לאתר מיקום ולהפעיל את המצפן</div>
+
+<div class="dial-wrap" id="wrap">
+  <svg viewBox="-200 -200 400 400" aria-hidden="true">
+    <g id="dial">
+      <circle class="ring" r="186" fill="#0f1922" stroke="#3a4d60" stroke-width="4"/>
+      <g id="ticks"></g>
+      <text y="-148" text-anchor="middle" fill="#e2574c" font-size="26" font-weight="700">N</text>
+      <text x="152" y="9" text-anchor="middle" fill="#a9b4bf" font-size="22">E</text>
+      <text y="166" text-anchor="middle" fill="#a9b4bf" font-size="22">S</text>
+      <text x="-152" y="9" text-anchor="middle" fill="#a9b4bf" font-size="22">W</text>
+      <g id="target">
+        <line y1="0" y2="-120" stroke="#d9b25f" stroke-width="8" stroke-linecap="round"/>
+        <path d="M0,-150 L-20,-116 L20,-116 Z" fill="#d9b25f"/>
+        <text y="-60" text-anchor="middle" fill="#d9b25f" font-size="17" font-weight="700" transform="rotate(0)">ירושלים</text>
+      </g>
+      <circle r="9" fill="#f3ede1"/>
+    </g>
+  </svg>
+  <div id="marker"></div>
+</div>
+
+<div class="read">
+  <div><b id="vHead">—</b><span>כיוון הטלפון</span></div>
+  <div><b id="vBear">—</b><span>כיוון לירושלים</span></div>
+  <div><b id="vDist">—</b><span>מרחק</span></div>
+</div>
+
+<button id="start">הפעלה</button>
+
+<details>
+  <summary>הגדרות והסברים</summary>
+  <label>סטייה מגנטית (מעלות, מזרח +)
+    <input type="number" id="decl" step="0.1" inputmode="decimal">
+  </label>
+  <p class="note">חיישן המצפן בטלפון מודד צפון מגנטי. בישראל הסטייה כ־5° מזרחה וזו ברירת המחדל. בחו"ל יש לבדוק את הערך במחשבון NOAA (ngdc.noaa.gov/geomag/calculators) ולהזין אותו כאן.</p>
+  <label>כיוון לפי קו ישר על מפה (Rhumb line)
+    <input type="checkbox" id="rhumb">
+  </label>
+  <p class="note">ברירת המחדל היא המסלול הקצר ביותר על פני כדור הארץ (מעגל גדול). במקומות רחוקים, למשל בצפון אמריקה, שתי השיטות נותנות כיוונים שונים (צפון־מזרח לעומת מזרח־דרום־מזרח), ויש בזה מחלוקת פוסקים. בישראל ההבדל זניח.</p>
+  <div class="row">
+    <button class="sec" id="manualBtn">הזנת מיקום ידנית</button>
+  </div>
+  <div id="manual" hidden>
+    <label>קו רוחב <input type="number" id="mLat" step="0.0001" inputmode="decimal"></label>
+    <label>קו אורך <input type="number" id="mLon" step="0.0001" inputmode="decimal"></label>
+    <button class="sec" id="mSave">שמירה</button>
+  </div>
+  <p class="note">היעד: אבן השתייה בהר הבית (31.77804, 35.23548). דיוק המצפן בטלפון הוא בדרך כלל ±5° עד ±15°, ומושפע מברזל, מגנטים, נרתיק עם מגנט ומכשירי חשמל קרובים. אם הכיוון קופץ, הזיזו את הטלפון בתנועת 8 באוויר לכיול.</p>
+</details>
+
+<script>
+{
+const T = {lat: 31.77804, lon: 35.23548}; // Even HaShtiya, Temple Mount
+const R = 6371;
+const rad = d => d * Math.PI / 180, deg = r => r * 180 / Math.PI;
+const norm = a => ((a % 360) + 360) % 360;
+const $ = id => document.getElementById(id);
+
+const store = {
+  get(k, d) { try { const v = localStorage.getItem('kv_' + k); return v === null ? d : JSON.parse(v); } catch { return d; } },
+  set(k, v) { try { localStorage.setItem('kv_' + k, JSON.stringify(v)); } catch {} }
+};
+
+let pos = store.get('pos', null);
+let decl = store.get('decl', 5.0);
+let rhumb = store.get('rhumb', false);
+let heading = null, smooth = null, bearing = null, gotAbs = false, lastBuzz = 0, wasAligned = false;
+
+$('decl').value = decl;
+$('rhumb').checked = rhumb;
+
+function gcBearing(a, b) {
+  const p1 = rad(a.lat), p2 = rad(b.lat), dl = rad(b.lon - a.lon);
+  const y = Math.sin(dl) * Math.cos(p2);
+  const x = Math.cos(p1) * Math.sin(p2) - Math.sin(p1) * Math.cos(p2) * Math.cos(dl);
+  return norm(deg(Math.atan2(y, x)));
+}
+function rhumbBearing(a, b) {
+  const p1 = rad(a.lat), p2 = rad(b.lat);
+  let dl = rad(b.lon - a.lon);
+  if (Math.abs(dl) > Math.PI) dl = dl > 0 ? -(2 * Math.PI - dl) : 2 * Math.PI + dl;
+  const dp = Math.log(Math.tan(Math.PI / 4 + p2 / 2) / Math.tan(Math.PI / 4 + p1 / 2));
+  return norm(deg(Math.atan2(dl, dp)));
+}
+function dist(a, b) {
+  const dp = rad(b.lat - a.lat), dl = rad(b.lon - a.lon);
+  const h = Math.sin(dp / 2) ** 2 + Math.cos(rad(a.lat)) * Math.cos(rad(b.lat)) * Math.sin(dl / 2) ** 2;
+  return 2 * R * Math.asin(Math.sqrt(h));
+}
+function fmtDist(km) {
+  if (km < 1) return Math.round(km * 1000) + ' m';
+  if (km < 100) return km.toFixed(1) + ' km';
+  return Math.round(km).toLocaleString('en') + ' km';
+}
+
+function updateTarget() {
+  if (!pos) return;
+  bearing = rhumb ? rhumbBearing(pos, T) : gcBearing(pos, T);
+  $('target').setAttribute('transform', `rotate(${bearing})`);
+  $('target').querySelector('text').setAttribute('transform', `rotate(${bearing > 90 && bearing < 270 ? 180 : 0} 0 -60)`);
+  $('vBear').textContent = Math.round(bearing) + '°';
+  $('vDist').textContent = fmtDist(dist(pos, T));
+}
+
+// ticks
+(() => {
+  let s = '';
+  for (let a = 0; a < 360; a += 5) {
+    const long = a % 30 === 0;
+    s += `<line y1="-186" y2="${long ? -168 : -176}" stroke="${long ? '#a9b4bf' : '#4a5d70'}" stroke-width="${long ? 3 : 1.5}" transform="rotate(${a})"/>`;
+  }
+  $('ticks').innerHTML = s;
+})();
+
+function screenAngle() {
+  if (screen.orientation && typeof screen.orientation.angle === 'number') return screen.orientation.angle;
+  return typeof window.orientation === 'number' ? window.orientation : 0;
+}
+
+function setHeading(magHeading, accuracy) {
+  const h = norm(magHeading + decl + screenAngle());
+  if (smooth === null) smooth = h;
+  else {
+    let d = h - smooth;
+    if (d > 180) d -= 360; if (d < -180) d += 360;
+    smooth = norm(smooth + d * 0.25);
+  }
+  heading = smooth;
+  render(accuracy);
+}
+
+function render(accuracy) {
+  $('dial').style.transform = `rotate(${-heading}deg)`;
+  $('dial').style.transformOrigin = 'center';
+  $('vHead').textContent = Math.round(heading) + '°';
+  const st = $('status');
+  if (bearing === null) { st.className = ''; st.textContent = 'ממתין למיקום…'; return; }
+  let diff = bearing - heading;
+  if (diff > 180) diff -= 360; if (diff < -180) diff += 360;
+  const aligned = Math.abs(diff) <= 4;
+  $('wrap').classList.toggle('aligned', aligned);
+  if (accuracy !== undefined && (accuracy < 0 || accuracy > 25)) {
+    st.className = 'warn';
+    st.textContent = 'דיוק המצפן נמוך. הזיזו את הטלפון בתנועת 8 לכיול';
+  } else if (aligned) {
+    st.className = 'ok';
+    st.textContent = 'אתם פונים לירושלים';
+  } else {
+    st.className = '';
+    st.textContent = diff > 0 ? `סובבו ימינה ${Math.round(diff)}°` : `סובבו שמאלה ${Math.round(-diff)}°`;
+  }
+  if (aligned && !wasAligned && navigator.vibrate && Date.now() - lastBuzz > 1500) { navigator.vibrate(60); lastBuzz = Date.now(); }
+  wasAligned = aligned;
+}
+
+function onAbs(e) {
+  if (e.alpha === null) return;
+  gotAbs = true;
+  setHeading(360 - e.alpha);
+}
+function onOrient(e) {
+  if (typeof e.webkitCompassHeading === 'number') { setHeading(e.webkitCompassHeading, e.webkitCompassAccuracy); return; }
+  if (!gotAbs && e.absolute && e.alpha !== null) setHeading(360 - e.alpha);
+}
+
+async function startSensors() {
+  if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') {
+    try {
+      const r = await DeviceOrientationEvent.requestPermission();
+      if (r !== 'granted') { $('status').className = 'warn'; $('status').textContent = 'לא ניתנה הרשאה לחיישן התנועה. אפשר לאשר בהגדרות Safari'; return; }
+    } catch (err) { $('status').className = 'warn'; $('status').textContent = 'שגיאה בבקשת הרשאה לחיישן'; return; }
+  }
+  if ('ondeviceorientationabsolute' in window) window.addEventListener('deviceorientationabsolute', onAbs);
+  window.addEventListener('deviceorientation', onOrient);
+  setTimeout(() => {
+    if (heading === null) { $('status').className = 'warn'; $('status').textContent = 'לא התקבל נתון מחיישן המצפן. ייתכן שהמכשיר או הדפדפן אינם תומכים'; }
+  }, 4000);
+}
+
+function startGeo() {
+  if (!navigator.geolocation) { $('status').textContent = 'אין תמיכה במיקום. הזינו מיקום ידנית בהגדרות'; return; }
+  navigator.geolocation.watchPosition(p => {
+    pos = {lat: p.coords.latitude, lon: p.coords.longitude};
+    store.set('pos', pos);
+    updateTarget();
+    if (heading !== null) render();
+  }, err => {
+    if (!pos) { $('status').className = 'warn'; $('status').textContent = 'לא התקבל מיקום. אשרו הרשאת מיקום או הזינו מיקום ידנית'; }
+  }, {enableHighAccuracy: true, maximumAge: 60000, timeout: 20000});
+}
+
+$('start').addEventListener('click', () => {
+  $('start').hidden = true;
+  $('status').textContent = 'מאתר מיקום…';
+  startSensors();
+  startGeo();
+});
+$('decl').addEventListener('change', e => { const v = parseFloat(e.target.value); if (!isNaN(v)) { decl = v; store.set('decl', v); } });
+$('rhumb').addEventListener('change', e => { rhumb = e.target.checked; store.set('rhumb', rhumb); updateTarget(); if (heading !== null) render(); });
+$('manualBtn').addEventListener('click', () => {
+  $('manual').hidden = !$('manual').hidden;
+  if (pos) { $('mLat').value = pos.lat.toFixed(4); $('mLon').value = pos.lon.toFixed(4); }
+});
+$('mSave').addEventListener('click', () => {
+  const la = parseFloat($('mLat').value), lo = parseFloat($('mLon').value);
+  if (isNaN(la) || isNaN(lo) || Math.abs(la) > 90 || Math.abs(lo) > 180) return;
+  pos = {lat: la, lon: lo}; store.set('pos', pos); updateTarget(); $('manual').hidden = true;
+  if (heading !== null) render();
+});
+
+updateTarget();
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+}
+</script>
+</body>
+</html>
