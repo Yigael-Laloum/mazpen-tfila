@@ -22,7 +22,6 @@ h1{margin:4px 0 0;font-size:22px;font-weight:700;color:var(--gold)}
 #status.warn{color:var(--warn)}
 .dial-wrap{position:relative;width:min(86vw,380px);aspect-ratio:1}
 .dial-wrap svg{position:absolute;inset:0;width:100%;height:100%}
-#dial{transform-box:view-box;transform-origin:center;transition:transform .12s linear}
 #marker{position:absolute;top:-6px;left:50%;transform:translateX(-50%);width:0;height:0;border-left:11px solid transparent;border-right:11px solid transparent;border-top:18px solid var(--ink)}
 .aligned #marker{border-top-color:var(--ok)}
 .aligned .ring{stroke:var(--ok)}
@@ -177,8 +176,7 @@ function setHeading(magHeading, accuracy) {
 }
 
 function render(accuracy) {
-  $('dial').style.transform = `rotate(${-heading}deg)`;
-  $('dial').style.transformOrigin = 'center';
+  $('dial').setAttribute('transform', `rotate(${(-heading).toFixed(1)})`);
   $('vHead').textContent = Math.round(heading) + '°';
   const st = $('status');
   if (bearing === null) { st.className = ''; st.textContent = 'ממתין למיקום…'; return; }
@@ -211,17 +209,25 @@ function onOrient(e) {
 }
 
 async function startSensors() {
+  let denied = false;
   if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') {
-    try {
-      const r = await DeviceOrientationEvent.requestPermission();
-      if (r !== 'granted') { $('status').className = 'warn'; $('status').textContent = 'לא ניתנה הרשאה לחיישן התנועה. אפשר לאשר בהגדרות Safari'; return; }
-    } catch (err) { $('status').className = 'warn'; $('status').textContent = 'שגיאה בבקשת הרשאה לחיישן'; return; }
+    try { denied = (await DeviceOrientationEvent.requestPermission()) !== 'granted'; }
+    catch (err) { denied = true; }
   }
+  // Listen anyway: some browsers report "denied" but still deliver events
   if ('ondeviceorientationabsolute' in window) window.addEventListener('deviceorientationabsolute', onAbs);
   window.addEventListener('deviceorientation', onOrient);
   setTimeout(() => {
-    if (heading === null) { $('status').className = 'warn'; $('status').textContent = 'לא התקבל נתון מחיישן המצפן. ייתכן שהמכשיר או הדפדפן אינם תומכים'; }
-  }, 4000);
+    if (heading !== null) return;
+    const ios = /iPhone|iPad|iPod/.test(navigator.userAgent);
+    const brave = !!navigator.brave;
+    let msg = 'לא מתקבל נתון מחיישן המצפן. ';
+    if (brave) msg += 'ב-Brave: כבו את Shields לאתר (סמל האריה) ואשרו "חיישני תנועה" בהגדרות האתר, או פתחו ב-' + (ios ? 'Safari' : 'Chrome');
+    else if (ios) msg += 'פתחו ב-Safari ואשרו גישה לתנועה וכיוון';
+    else if (denied) msg += 'אשרו "חיישני תנועה" בהגדרות האתר בדפדפן';
+    else msg += 'ייתכן שהמכשיר או הדפדפן אינם תומכים';
+    $('status').className = 'warn'; $('status').textContent = msg;
+  }, 3000);
 }
 
 function startGeo() {
